@@ -70,7 +70,10 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
       - name: Set up compilation cache (sccache)
+        id: sccache
         uses: ./.github/actions/setup-sccache
+        with:
+          archive: signals-macos
       - name: Install nextest
         uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
         with:
@@ -79,6 +82,12 @@ jobs:
         run: |
           cargo nextest run -p fgumi --locked --lib -E 'test(/termination/)'
           cargo nextest run -p fgumi --locked --test integration -E 'test(/signal_termination/)'
+      - name: Save the sccache archive
+        if: github.ref == 'refs/heads/main' && steps.sccache.outputs.archive-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.sccache.outputs.archive-dir }}
+          key: ${{ steps.sccache.outputs.archive-key }}
 
   lint:
     runs-on: ubuntu-latest
@@ -93,9 +102,18 @@ jobs:
         with:
           components: clippy
       - name: Set up compilation cache (sccache)
+        id: sccache
         uses: ./.github/actions/setup-sccache
+        with:
+          archive: lint
       - name: Clippy check
         run: cargo ci-lint
+      - name: Save the sccache archive
+        if: github.ref == 'refs/heads/main' && steps.sccache.outputs.archive-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.sccache.outputs.archive-dir }}
+          key: ${{ steps.sccache.outputs.archive-key }}
 
   # Builds and tests the optional in-process bwa-mem3 aligner backend (feature
   # `aligner-bwa-mem3`, off by default). This is the one feature that pulls a
@@ -144,7 +162,10 @@ jobs:
         with:
           components: clippy
       - name: Set up compilation cache (sccache)
+        id: sccache
         uses: ./.github/actions/setup-sccache
+        with:
+          archive: aligner-ffi
       - name: Install nextest
         uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
         with:
@@ -168,6 +189,12 @@ jobs:
         env:
           RUSTDOCFLAGS: "-D warnings"
         run: cargo doc --no-deps -p fgumi --document-private-items --features aligner-bwa-mem3 --locked
+      - name: Save the sccache archive
+        if: github.ref == 'refs/heads/main' && steps.sccache.outputs.archive-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.sccache.outputs.archive-dir }}
+          key: ${{ steps.sccache.outputs.archive-key }}
 
   # The opt-in `cram` feature: CRAM input and output through the vendored,
   # patched htslib in `crates/fgumi-htslib` (C, built with `cc`). The FFI crate
@@ -248,7 +275,10 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
       - name: Set up compilation cache (sccache)
+        id: sccache
         uses: ./.github/actions/setup-sccache
+        with:
+          archive: cpu-floor
       - name: Install bwa-mem3 + samtools (bioconda)
         uses: mamba-org/setup-micromamba@f457c30a868e4760d3a6fcea5f25dc655b8edf39 # v3.2.1
         with:
@@ -269,6 +299,12 @@ jobs:
         run: |
           PATH="$MAMBA_ROOT_PREFIX/envs/cpu-floor/bin:$PATH" \
             scripts/ci/cpu-floor-smoke.sh target/release/fgumi "$RUNNER_TEMP/cpu-floor"
+      - name: Save the sccache archive
+        if: github.ref == 'refs/heads/main' && steps.sccache.outputs.archive-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.sccache.outputs.archive-dir }}
+          key: ${{ steps.sccache.outputs.archive-key }}
 
   # End-to-end byte-parity acceptance gate: the in-process bwa-mem3
   # backend's merged BAM must be byte-identical to the subprocess `bwa-mem3`
@@ -342,7 +378,10 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
       - name: Set up compilation cache (sccache)
+        id: sccache
         uses: ./.github/actions/setup-sccache
+        with:
+          archive: e2e-parity
       - name: Install nextest
         uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
         with:
@@ -434,6 +473,12 @@ jobs:
         run: |
           cargo nextest run --features aligner-bwa-mem3,simulate -p fgumi --locked \
             --test integration -E 'test(/realign/) | test(/group_output/)'
+      - name: Save the sccache archive
+        if: github.ref == 'refs/heads/main' && steps.sccache.outputs.archive-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.sccache.outputs.archive-dir }}
+          key: ${{ steps.sccache.outputs.archive-key }}
 
   # `merge_slots.rs` and `merge_demand.rs` (fgumi-sort) and `admission.rs`
   # (fgumi-pipeline-core) swap their sync primitives for loom's under
@@ -636,7 +681,10 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
       - name: Set up compilation cache (sccache)
+        id: sccache
         uses: ./.github/actions/setup-sccache
+        with:
+          archive: no-default-features-check
       - name: cargo check --workspace --no-default-features --all-targets
         # The regular test/lint jobs run with default features enabled, which
         # pulls in every optional dependency transitively. That hides two
@@ -651,6 +699,12 @@ jobs:
         # (lib + tests + benches) with no default features to surface
         # regressions at PR time.
         run: cargo check --workspace --no-default-features --all-targets
+      - name: Save the sccache archive
+        if: github.ref == 'refs/heads/main' && steps.sccache.outputs.archive-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.sccache.outputs.archive-dir }}
+          key: ${{ steps.sccache.outputs.archive-key }}
 
   msrv-lockstep:
     runs-on: ubuntu-latest
@@ -716,9 +770,18 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
       - name: Set up compilation cache (sccache)
+        id: sccache
         uses: ./.github/actions/setup-sccache
+        with:
+          archive: docs
       - name: Build documentation
         run: cargo ci-doc
+      - name: Save the sccache archive
+        if: github.ref == 'refs/heads/main' && steps.sccache.outputs.archive-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.sccache.outputs.archive-dir }}
+          key: ${{ steps.sccache.outputs.archive-key }}
 
   sort-correctness:
     runs-on: ubuntu-latest
@@ -739,7 +802,10 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
       - name: Set up compilation cache (sccache)
+        id: sccache
         uses: ./.github/actions/setup-sccache
+        with:
+          archive: sort-correctness
       - name: Install nextest
         uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
         with:
@@ -787,6 +853,12 @@ jobs:
         run: samtools --version
       - name: Run samtools-gated sort-correctness tests
         run: cargo ci-test-samtools
+      - name: Save the sccache archive
+        if: github.ref == 'refs/heads/main' && steps.sccache.outputs.archive-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.sccache.outputs.archive-dir }}
+          key: ${{ steps.sccache.outputs.archive-key }}
 
   all-features-check:
     runs-on: ubuntu-latest
@@ -804,7 +876,10 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
       - name: Set up compilation cache (sccache)
+        id: sccache
         uses: ./.github/actions/setup-sccache
+        with:
+          archive: all-features-check
       - name: cargo check --workspace --all-features --all-targets
         # The regular jobs only build a fixed feature set (default +
         # compare,simulate,profile-adjacency), and no-default-features-check builds
@@ -816,3 +891,9 @@ jobs:
         # `--locked` keeps the job on the committed Cargo.lock (matching the ci-*
         # aliases) so a drifting lockfile fails here instead of silently re-resolving.
         run: cargo check --workspace --all-features --all-targets --locked
+      - name: Save the sccache archive
+        if: github.ref == 'refs/heads/main' && steps.sccache.outputs.archive-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.sccache.outputs.archive-dir }}
+          key: ${{ steps.sccache.outputs.archive-key }}
