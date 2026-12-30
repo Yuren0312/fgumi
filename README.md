@@ -180,6 +180,7 @@ fgumi correct \
 
 3. **Align and sort** reads using fgumi fastq + zipper + sort pipeline:
 ```bash
+set -o pipefail  # fail if any step fails, not only the last; discard the output if so
 fgumi fastq --input unaligned.bam \
   | bwa mem -p ref.fa - \
   | fgumi zipper --unmapped unaligned.bam \

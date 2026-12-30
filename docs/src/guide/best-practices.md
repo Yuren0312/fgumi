@@ -562,6 +562,7 @@ There filter runs before alignment, on the unaligned consensus reads. With separ
 **Stage 2: Align, filter, and sort in a single pipe:**
 
 ```bash
+set -o pipefail  # fail if any step fails, not only the last; discard the output if so
 fgumi fastq --input consensus.bam \
   | bwa mem -t 16 -p -K 150000000 -Y ref.fa - \
   | fgumi zipper --unmapped consensus.bam --reference ref.fa \
